@@ -38,6 +38,10 @@ func (r *CommentsRepository) GetCommentByID(c context.Context, id int) (*cModel.
 	return &comment, nil
 }
 
+func (r *CommentsRepository) UpdateCommentText(c context.Context, id int, text string) error {
+	return r.db.WithContext(c).Model(&cModel.ChoreComment{}).Where("id = ?", id).Update("text", text).Error
+}
+
 func (r *CommentsRepository) DeleteComment(c context.Context, id int) error {
 	return r.db.WithContext(c).Delete(&cModel.ChoreComment{}, id).Error
 }

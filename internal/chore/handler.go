@@ -372,6 +372,72 @@ func (h *Handler) CreateChoreComment(c *gin.Context) {
 	c.JSON(201, gin.H{"res": created})
 }
 
+// UpdateChoreComment godoc
+//
+//	@Summary		Edit a comment on a chore
+//	@Description	Updates the text of a comment. Only the comment's author may edit it.
+//	@Tags			chores
+//	@Accept			json
+//	@Produce		json
+//	@Param			id			path		int					true	"Chore ID"
+//	@Param			comment_id	path		int					true	"Comment ID"
+//	@Param			comment		body		CommentReq			true	"Comment text"
+//	@Success		200			{object}	map[string]cmModel.ChoreComment
+//	@Failure		403			{object}	map[string]string	"error: You are not allowed to edit this comment"
+//	@Router			/chores/{id}/comments/{comment_id} [put]
+func (h *Handler) UpdateChoreComment(c *gin.Context) {
+	logger := logging.FromContext(c)
+	currentUser, ok := auth.CurrentUser(c)
+	if !ok {
+		c.JSON(401, gin.H{"error": "Authentication failed"})
+		return
+	}
+
+	choreID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(400, gin.H{"error": "Invalid chore ID"})
+		return
+	}
+	commentID, err := strconv.Atoi(c.Param("comment_id"))
+	if err != nil {
+		c.JSON(400, gin.H{"error": "Invalid comment ID"})
+		return
+	}
+
+	var req CommentReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(400, gin.H{"error": "Invalid request"})
+		return
+	}
+	text := strings.TrimSpace(req.Text)
+	if text == "" {
+		c.JSON(400, gin.H{"error": "Comment cannot be empty"})
+		return
+	}
+
+	comment, err := h.commentRepo.GetCommentByID(c, commentID)
+	if err != nil {
+		c.JSON(404, gin.H{"error": "Comment not found"})
+		return
+	}
+	if comment.ChoreID != choreID {
+		c.JSON(404, gin.H{"error": "Comment not found"})
+		return
+	}
+	if comment.UserID != currentUser.ID {
+		c.JSON(403, gin.H{"error": "You are not allowed to edit this comment"})
+		return
+	}
+
+	if err := h.commentRepo.UpdateCommentText(c, commentID, text); err != nil {
+		logger.Error("Failed to update comment", "error", err, "commentID", commentID)
+		c.JSON(500, gin.H{"error": "Failed to update comment"})
+		return
+	}
+	comment.Text = text
+	c.JSON(200, gin.H{"res": comment})
+}
+
 // DeleteChoreComment godoc
 //
 //	@Summary		Delete a comment on a chore
@@ -4714,6 +4780,7 @@ func Routes(router *gin.Engine, h *Handler, multiAuthMiddleware *auth.MultiAuthM
 		choresRoutes.POST("/:id/undo", h.UndoChore)
 		choresRoutes.GET("/:id/comments", h.GetChoreComments)
 		choresRoutes.POST("/:id/comments", h.CreateChoreComment)
+		choresRoutes.PUT("/:id/comments/:comment_id", h.UpdateChoreComment)
 		choresRoutes.DELETE("/:id/comments/:comment_id", h.DeleteChoreComment)
 	}
 }
