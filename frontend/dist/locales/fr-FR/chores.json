@@ -70,6 +70,14 @@
       "paused": "Minuteur en Pause",
       "reset": "Réinitialiser le Minuteur",
       "delete": "Supprimer la Session"
-    }
+    },
+    "commentsLabel": "Comments",
+    "commentPlaceholder": "Add a comment...",
+    "commentEdited": "edited",
+    "commentFailedTitle": "Failed to add comment",
+    "commentEditFailedTitle": "Failed to edit comment",
+    "commentDeleteFailedTitle": "Failed to delete comment",
+    "noComments": "No comments yet",
+    "unknownUser": "Unknown"
   }
 }

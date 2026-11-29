@@ -70,6 +70,14 @@
       "paused": "已暂停",
       "reset": "重置计时器",
       "delete": "删除会话"
-    }
+    },
+    "commentsLabel": "Comments",
+    "commentPlaceholder": "Add a comment...",
+    "commentEdited": "edited",
+    "commentFailedTitle": "Failed to add comment",
+    "commentEditFailedTitle": "Failed to edit comment",
+    "commentDeleteFailedTitle": "Failed to delete comment",
+    "noComments": "No comments yet",
+    "unknownUser": "Unknown"
   }
 }
