@@ -31,6 +31,7 @@ import (
 
 	sRepo "donetick.com/core/external/payment/repo"
 	sService "donetick.com/core/external/payment/service"
+	cmRepo "donetick.com/core/internal/comment/repo"
 	notifier "donetick.com/core/internal/notifier"
 	nRepo "donetick.com/core/internal/notifier/repo"
 	nps "donetick.com/core/internal/notifier/service"
@@ -137,6 +138,7 @@ func main() {
 		// points
 		fx.Provide(pRepo.NewPointsRepository),
 		fx.Provide(spRepo.NewSubTasksRepository),
+		fx.Provide(cmRepo.NewCommentsRepository),
 
 		// Labels:
 		fx.Provide(lRepo.NewLabelRepository),

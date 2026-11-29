@@ -12,6 +12,7 @@ import (
 	sModel "donetick.com/core/external/payment/model"
 	chModel "donetick.com/core/internal/chore/model"
 	cModel "donetick.com/core/internal/circle/model"
+	cmModel "donetick.com/core/internal/comment/model"
 	filterModel "donetick.com/core/internal/filter/model"
 	lModel "donetick.com/core/internal/label/model"
 	nModel "donetick.com/core/internal/notifier/model"
@@ -57,6 +58,7 @@ func Migration(db *gorm.DB) error {
 		migrations.Migration{},
 		pModel.PointsHistory{},
 		stModel.SubTask{},
+		cmModel.ChoreComment{},
 		storageModel.StorageFile{},
 		storageModel.StorageUsage{},
 		chModel.TimeSession{},

@@ -18,6 +18,8 @@ import (
 	chRepo "donetick.com/core/internal/chore/repo"
 	circle "donetick.com/core/internal/circle/model"
 	cRepo "donetick.com/core/internal/circle/repo"
+	cmModel "donetick.com/core/internal/comment/model"
+	cmRepo "donetick.com/core/internal/comment/repo"
 	dRepo "donetick.com/core/internal/device/repo"
 	"donetick.com/core/internal/events"
 	lModel "donetick.com/core/internal/label/model"
@@ -54,6 +56,7 @@ type Handler struct {
 	deviceRepo      *dRepo.DeviceRepository
 	eventProducer   *events.EventsProducer
 	stRepo          *stRepo.SubTasksRepository
+	commentRepo     *cmRepo.CommentsRepository
 	storageRepo     *storageRepo.StorageRepository
 	storage         storage.Storage
 	realTimeService *realtime.RealTimeService
@@ -63,6 +66,7 @@ type Handler struct {
 func NewHandler(cr *chRepo.ChoreRepository, circleRepo *cRepo.CircleRepository, nt *notifier.Notifier,
 	np *nps.NotificationPlanner, nRepo *nRepo.NotificationRepository, tRepo *tRepo.ThingRepository, lRepo *lRepo.LabelRepository,
 	ep *events.EventsProducer, stRepo *stRepo.SubTasksRepository,
+	commentRepo *cmRepo.CommentsRepository,
 	stor storage.Storage,
 	ur *uRepo.UserRepository,
 	dr *dRepo.DeviceRepository,
@@ -81,6 +85,7 @@ func NewHandler(cr *chRepo.ChoreRepository, circleRepo *cRepo.CircleRepository, 
 		lRepo:           lRepo,
 		eventProducer:   ep,
 		stRepo:          stRepo,
+		commentRepo:     commentRepo,
 		storageRepo:     stoRepo,
 		storage:         stor,
 		signer:          signer,
@@ -242,6 +247,197 @@ func (h *Handler) GetChore(c *gin.Context) {
 	c.JSON(200, gin.H{
 		"res": chore,
 	})
+}
+
+type CommentReq struct {
+	Text string `json:"text" binding:"required,min=1,max=2000"`
+}
+
+// GetChoreComments godoc
+//
+//	@Summary		Get comments on a chore
+//	@Description	Returns every comment on a chore, oldest first. Comments can be
+//	@Description	added at any time regardless of the chore's status.
+//	@Tags			chores
+//	@Produce		json
+//	@Param			id	path		int					true	"Chore ID"
+//	@Success		200	{object}	map[string][]cmModel.ChoreComment
+//	@Failure		403	{object}	map[string]string	"error: You are not allowed to view this chore"
+//	@Router			/chores/{id}/comments [get]
+func (h *Handler) GetChoreComments(c *gin.Context) {
+	logger := logging.FromContext(c)
+	currentUser, ok := auth.CurrentUser(c)
+	if !ok {
+		c.JSON(401, gin.H{"error": "Authentication failed"})
+		return
+	}
+
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(400, gin.H{"error": "Invalid chore ID"})
+		return
+	}
+
+	chore, err := h.choreRepo.GetChore(c, id, currentUser.ID, currentUser.CircleID)
+	if err != nil {
+		logger.Error("Failed to retrieve chore", "error", err, "choreID", id, "userID", currentUser.ID)
+		c.JSON(500, gin.H{"error": "Failed to retrieve chore"})
+		return
+	}
+	circleUsers, err := h.circleRepo.GetCircleUsers(c, currentUser.CircleID)
+	if err != nil {
+		logger.Error("Failed to retrieve circle users", "error", err, "circleID", currentUser.CircleID, "userID", currentUser.ID)
+		c.JSON(500, gin.H{"error": "Failed to retrieve circle users"})
+		return
+	}
+	if !chore.CanView(currentUser.ID, circleUsers) {
+		c.JSON(403, gin.H{"error": "You are not allowed to view this chore"})
+		return
+	}
+
+	comments, err := h.commentRepo.GetCommentsByChoreID(c, id)
+	if err != nil {
+		logger.Error("Failed to retrieve comments", "error", err, "choreID", id)
+		c.JSON(500, gin.H{"error": "Failed to retrieve comments"})
+		return
+	}
+	c.JSON(200, gin.H{"res": comments})
+}
+
+// CreateChoreComment godoc
+//
+//	@Summary		Add a comment to a chore
+//	@Description	Adds a comment to a chore. Unlike a completion note, this can be
+//	@Description	done at any time regardless of the chore's current status.
+//	@Tags			chores
+//	@Accept			json
+//	@Produce		json
+//	@Param			id			path		int					true	"Chore ID"
+//	@Param			comment		body		CommentReq			true	"Comment text"
+//	@Success		201			{object}	map[string]cmModel.ChoreComment
+//	@Failure		403			{object}	map[string]string	"error: You are not allowed to comment on this chore"
+//	@Router			/chores/{id}/comments [post]
+func (h *Handler) CreateChoreComment(c *gin.Context) {
+	logger := logging.FromContext(c)
+	currentUser, ok := auth.CurrentUser(c)
+	if !ok {
+		c.JSON(401, gin.H{"error": "Authentication failed"})
+		return
+	}
+
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(400, gin.H{"error": "Invalid chore ID"})
+		return
+	}
+
+	var req CommentReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(400, gin.H{"error": "Invalid request"})
+		return
+	}
+	text := strings.TrimSpace(req.Text)
+	if text == "" {
+		c.JSON(400, gin.H{"error": "Comment cannot be empty"})
+		return
+	}
+
+	chore, err := h.choreRepo.GetChore(c, id, currentUser.ID, currentUser.CircleID)
+	if err != nil {
+		logger.Error("Failed to retrieve chore", "error", err, "choreID", id, "userID", currentUser.ID)
+		c.JSON(500, gin.H{"error": "Failed to retrieve chore"})
+		return
+	}
+	circleUsers, err := h.circleRepo.GetCircleUsers(c, currentUser.CircleID)
+	if err != nil {
+		logger.Error("Failed to retrieve circle users", "error", err, "circleID", currentUser.CircleID, "userID", currentUser.ID)
+		c.JSON(500, gin.H{"error": "Failed to retrieve circle users"})
+		return
+	}
+	if !chore.CanView(currentUser.ID, circleUsers) {
+		c.JSON(403, gin.H{"error": "You are not allowed to comment on this chore"})
+		return
+	}
+
+	created, err := h.commentRepo.CreateComment(c, &cmModel.ChoreComment{
+		ChoreID: id,
+		UserID:  currentUser.ID,
+		Text:    text,
+	})
+	if err != nil {
+		logger.Error("Failed to create comment", "error", err, "choreID", id, "userID", currentUser.ID)
+		c.JSON(500, gin.H{"error": "Failed to create comment"})
+		return
+	}
+	c.JSON(201, gin.H{"res": created})
+}
+
+// DeleteChoreComment godoc
+//
+//	@Summary		Delete a comment on a chore
+//	@Description	Deletes a comment. Only the comment's author or a circle admin may delete it.
+//	@Tags			chores
+//	@Produce		json
+//	@Param			id			path		int					true	"Chore ID"
+//	@Param			comment_id	path		int					true	"Comment ID"
+//	@Success		200			{object}	map[string]string
+//	@Failure		403			{object}	map[string]string	"error: You are not allowed to delete this comment"
+//	@Router			/chores/{id}/comments/{comment_id} [delete]
+func (h *Handler) DeleteChoreComment(c *gin.Context) {
+	logger := logging.FromContext(c)
+	currentUser, ok := auth.CurrentUser(c)
+	if !ok {
+		c.JSON(401, gin.H{"error": "Authentication failed"})
+		return
+	}
+
+	choreID, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(400, gin.H{"error": "Invalid chore ID"})
+		return
+	}
+	commentID, err := strconv.Atoi(c.Param("comment_id"))
+	if err != nil {
+		c.JSON(400, gin.H{"error": "Invalid comment ID"})
+		return
+	}
+
+	comment, err := h.commentRepo.GetCommentByID(c, commentID)
+	if err != nil {
+		c.JSON(404, gin.H{"error": "Comment not found"})
+		return
+	}
+	if comment.ChoreID != choreID {
+		c.JSON(404, gin.H{"error": "Comment not found"})
+		return
+	}
+
+	if comment.UserID != currentUser.ID {
+		circleUsers, err := h.circleRepo.GetCircleUsers(c, currentUser.CircleID)
+		if err != nil {
+			logger.Error("Failed to retrieve circle users", "error", err, "circleID", currentUser.CircleID, "userID", currentUser.ID)
+			c.JSON(500, gin.H{"error": "Failed to retrieve circle users"})
+			return
+		}
+		isAdmin := false
+		for _, cu := range circleUsers {
+			if cu.UserID == currentUser.ID && cu.Role == "admin" {
+				isAdmin = true
+				break
+			}
+		}
+		if !isAdmin {
+			c.JSON(403, gin.H{"error": "You are not allowed to delete this comment"})
+			return
+		}
+	}
+
+	if err := h.commentRepo.DeleteComment(c, commentID); err != nil {
+		logger.Error("Failed to delete comment", "error", err, "commentID", commentID)
+		c.JSON(500, gin.H{"error": "Failed to delete comment"})
+		return
+	}
+	c.JSON(200, gin.H{"res": "Comment deleted"})
 }
 
 func (h *Handler) generateUpdatedSignedDescription(c *gin.Context, description string) string {
@@ -920,7 +1116,6 @@ func (h *Handler) EditChore(c *gin.Context) {
 			return
 		}
 	}
-
 
 	if dueDatesDiffer(oldChore.NextDueDate, updatedChore.NextDueDate) {
 		historyEntry := &chModel.ChoreHistory{
@@ -4517,5 +4712,8 @@ func Routes(router *gin.Engine, h *Handler, multiAuthMiddleware *auth.MultiAuthM
 		choresRoutes.DELETE("/:id/timer/:session_id", h.DeleteTimeSession)
 		choresRoutes.POST("/:id/nudge", h.SendNudgeNotification)
 		choresRoutes.POST("/:id/undo", h.UndoChore)
+		choresRoutes.GET("/:id/comments", h.GetChoreComments)
+		choresRoutes.POST("/:id/comments", h.CreateChoreComment)
+		choresRoutes.DELETE("/:id/comments/:comment_id", h.DeleteChoreComment)
 	}
 }
