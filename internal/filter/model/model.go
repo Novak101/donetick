@@ -27,10 +27,11 @@ type ConditionOperator string
 
 const (
 	// Common operators
-	OperatorIs    ConditionOperator = "is"
-	OperatorIsNot ConditionOperator = "isNot"
-	OperatorOr    ConditionOperator = "or"
-	OperatorAnd   ConditionOperator = "and"
+	OperatorIs      ConditionOperator = "is"
+	OperatorIsNot   ConditionOperator = "isNot"
+	OperatorOr      ConditionOperator = "or"
+	OperatorAnd     ConditionOperator = "and"
+	OperatorIsAnyOf ConditionOperator = "isAnyOf"
 
 	// Comparison operators (for priority, points)
 	OperatorEquals             ConditionOperator = "equals"
@@ -40,16 +41,17 @@ const (
 	OperatorLessThanOrEqual    ConditionOperator = "lessThanOrEqual"
 
 	// Due date specific operators
-	OperatorIsOverdue      ConditionOperator = "isOverdue"
-	OperatorIsDueToday     ConditionOperator = "isDueToday"
-	OperatorIsDueTomorrow  ConditionOperator = "isDueTomorrow"
-	OperatorIsDueThisWeek  ConditionOperator = "isDueThisWeek"
-	OperatorIsDueThisMonth ConditionOperator = "isDueThisMonth"
-	OperatorHasNoDueDate   ConditionOperator = "hasNoDueDate"
-	OperatorHasDueDate     ConditionOperator = "hasDueDate"
-	OperatorBefore         ConditionOperator = "before"
-	OperatorAfter          ConditionOperator = "after"
-	OperatorBetween        ConditionOperator = "between"
+	OperatorIsOverdue       ConditionOperator = "isOverdue"
+	OperatorIsDueToday      ConditionOperator = "isDueToday"
+	OperatorIsDueTomorrow   ConditionOperator = "isDueTomorrow"
+	OperatorIsDueThisWeek   ConditionOperator = "isDueThisWeek"
+	OperatorIsDueNext30Days ConditionOperator = "isDueNext30Days"
+	OperatorIsDueThisMonth  ConditionOperator = "isDueThisMonth"
+	OperatorHasNoDueDate    ConditionOperator = "hasNoDueDate"
+	OperatorHasDueDate      ConditionOperator = "hasDueDate"
+	OperatorBefore          ConditionOperator = "before"
+	OperatorAfter           ConditionOperator = "after"
+	OperatorBetween         ConditionOperator = "between"
 
 	// Label/Project specific operators
 	OperatorHas         ConditionOperator = "has"
@@ -66,13 +68,14 @@ const (
 
 // noValueOperators are operators that don't require a value field
 var noValueOperators = map[ConditionOperator]bool{
-	OperatorIsOverdue:      true,
-	OperatorIsDueToday:     true,
-	OperatorIsDueTomorrow:  true,
-	OperatorIsDueThisWeek:  true,
-	OperatorIsDueThisMonth: true,
-	OperatorHasNoDueDate:   true,
-	OperatorHasDueDate:     true,
+	OperatorIsOverdue:       true,
+	OperatorIsDueToday:      true,
+	OperatorIsDueTomorrow:   true,
+	OperatorIsDueThisWeek:   true,
+	OperatorIsDueNext30Days: true,
+	OperatorIsDueThisMonth:  true,
+	OperatorHasNoDueDate:    true,
+	OperatorHasDueDate:      true,
 }
 
 // FilterCondition represents a single condition in a filter
