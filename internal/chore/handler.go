@@ -369,6 +369,7 @@ func (h *Handler) CreateChoreComment(c *gin.Context) {
 		c.JSON(500, gin.H{"error": "Failed to create comment"})
 		return
 	}
+	h.eventProducer.ChoreCommented(c, currentUser.WebhookURL, chore, &currentUser.User, text)
 	c.JSON(201, gin.H{"res": created})
 }
 

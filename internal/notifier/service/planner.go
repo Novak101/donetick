@@ -3,8 +3,10 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
+	"donetick.com/core/config"
 	chModel "donetick.com/core/internal/chore/model"
 	cModel "donetick.com/core/internal/circle/model"
 	cRepo "donetick.com/core/internal/circle/repo"
@@ -14,14 +16,26 @@ import (
 )
 
 type NotificationPlanner struct {
-	nRepo *nRepo.NotificationRepository
-	cRepo *cRepo.CircleRepository
+	nRepo      *nRepo.NotificationRepository
+	cRepo      *cRepo.CircleRepository
+	publicHost string
 }
 
-func NewNotificationPlanner(nr *nRepo.NotificationRepository, cr *cRepo.CircleRepository) *NotificationPlanner {
+func NewNotificationPlanner(cfg *config.Config, nr *nRepo.NotificationRepository, cr *cRepo.CircleRepository) *NotificationPlanner {
 	return &NotificationPlanner{nRepo: nr,
-		cRepo: cr,
+		cRepo:      cr,
+		publicHost: cfg.Server.PublicHost,
 	}
+}
+
+// choreURL builds a deep link back to the chore's detail page on this instance, so a
+// due-date reminder can be opened to the right task the same way task.created/
+// task.completed/task.commented webhook events already do (see events.EventsProducer).
+func (n *NotificationPlanner) choreURL(choreID int) string {
+	if n.publicHost == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s/chores/%d", strings.TrimRight(n.publicHost, "/"), choreID)
 }
 
 func (n *NotificationPlanner) GenerateNotifications(c context.Context, chore *chModel.Chore) bool {
@@ -53,19 +67,19 @@ func (n *NotificationPlanner) GenerateNotifications(c context.Context, chore *ch
 
 	if len(chore.NotificationMetadataV2.Templates) > 0 {
 		if assignedUser != nil {
-			notifications = append(notifications, generateNotificationsFromTemplate(chore, assignedUser, assignedUser, nil)...)
+			notifications = append(notifications, n.generateNotificationsFromTemplate(chore, assignedUser, assignedUser, nil)...)
 		} else {
 			// A chore assigned to "Anyone" has no assigned user to resolve, which previously
 			// meant no notifications were generated at all. Remind every circle member who
 			// can actually receive one instead.
 			for _, member := range notifiableMembers(circleMembers) {
-				notifications = append(notifications, generateNotificationsFromTemplate(chore, member, nil, nil)...)
+				notifications = append(notifications, n.generateNotificationsFromTemplate(chore, member, nil, nil)...)
 			}
 		}
 	}
 
 	if chore.NotificationMetadataV2.CircleGroup && assignedUser != nil {
-		notifications = append(notifications, generateNotificationsFromTemplate(chore, assignedUser, assignedUser, chore.NotificationMetadataV2.CircleGroupID)...)
+		notifications = append(notifications, n.generateNotificationsFromTemplate(chore, assignedUser, assignedUser, chore.NotificationMetadataV2.CircleGroupID)...)
 	}
 
 	log.Debug("Generated notifications", "count", len(notifications))
@@ -135,7 +149,7 @@ func calculateScheduledTime(baseTime time.Time, template *chModel.NotificationTe
 // generateNotificationsFromTemplate builds the scheduled notifications for one recipient.
 // assignedUser is who the chore is assigned to and is only used for the message wording; it
 // is nil for a chore assigned to "Anyone", where recipient is each circle member in turn.
-func generateNotificationsFromTemplate(chore *chModel.Chore, recipient *cModel.UserCircleDetail, assignedUser *cModel.UserCircleDetail, overrideTarget *int64) []*nModel.Notification {
+func (n *NotificationPlanner) generateNotificationsFromTemplate(chore *chModel.Chore, recipient *cModel.UserCircleDetail, assignedUser *cModel.UserCircleDetail, overrideTarget *int64) []*nModel.Notification {
 	if len(chore.NotificationMetadataV2.Templates) == 0 {
 		return nil // No templates to process
 	}
@@ -183,6 +197,7 @@ func generateNotificationsFromTemplate(chore *chModel.Chore, recipient *cModel.U
 				"due_date":          chore.NextDueDate,
 				"assignee":          assigneeName,
 				"assignee_username": assigneeUsername,
+				"url":               n.choreURL(chore.ID),
 			},
 		})
 

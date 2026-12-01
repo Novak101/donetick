@@ -9,6 +9,13 @@ import (
 	nModel "donetick.com/core/internal/notifier/model"
 )
 
+// testPlanner is a NotificationPlanner with no repos, enough to call the pure
+// generateNotificationsFromTemplate/choreURL methods under test. publicHost is left empty,
+// matching the pre-existing behavior these tests assert on (no URL assertions here).
+func testPlanner() *NotificationPlanner {
+	return &NotificationPlanner{}
+}
+
 func member(userID int, active bool, platform nModel.NotificationPlatform, targetID string) *cModel.UserCircleDetail {
 	return &cModel.UserCircleDetail{
 		UserCircle: cModel.UserCircle{
@@ -71,7 +78,7 @@ func TestGenerateNotificationsFromTemplateUnassignedTargetsRecipient(t *testing.
 	// addressed to the recipient and must not claim to be assigned to anyone.
 	recipient := member(3, true, nModel.NotificationPlatformPushover, "recipient-key")
 
-	notifications := generateNotificationsFromTemplate(choreDueTomorrow(), recipient, nil, nil)
+	notifications := testPlanner().generateNotificationsFromTemplate(choreDueTomorrow(), recipient, nil, nil)
 
 	if len(notifications) != 1 {
 		t.Fatalf("expected 1 notification, got %d", len(notifications))
@@ -108,7 +115,7 @@ func TestGenerateNotificationsFromTemplateAssignedIsUnchanged(t *testing.T) {
 	assignedUser.DisplayName = "Alice"
 	assignedUser.Username = "alice"
 
-	notifications := generateNotificationsFromTemplate(choreDueTomorrow(), assignedUser, assignedUser, nil)
+	notifications := testPlanner().generateNotificationsFromTemplate(choreDueTomorrow(), assignedUser, assignedUser, nil)
 
 	if len(notifications) != 1 {
 		t.Fatalf("expected 1 notification, got %d", len(notifications))
@@ -131,7 +138,7 @@ func TestGenerateNotificationsFromTemplateOverrideTargetWins(t *testing.T) {
 	assignedUser := member(3, true, nModel.NotificationPlatformTelegram, "personal-chat")
 	groupID := int64(-100123)
 
-	notifications := generateNotificationsFromTemplate(choreDueTomorrow(), assignedUser, assignedUser, &groupID)
+	notifications := testPlanner().generateNotificationsFromTemplate(choreDueTomorrow(), assignedUser, assignedUser, &groupID)
 
 	if len(notifications) != 1 {
 		t.Fatalf("expected 1 notification, got %d", len(notifications))
@@ -151,8 +158,9 @@ func TestGenerateNotificationsFromTemplateFanOutPerMember(t *testing.T) {
 	})
 
 	notifications := make([]*nModel.Notification, 0)
+	planner := testPlanner()
 	for _, m := range members {
-		notifications = append(notifications, generateNotificationsFromTemplate(chore, m, nil, nil)...)
+		notifications = append(notifications, planner.generateNotificationsFromTemplate(chore, m, nil, nil)...)
 	}
 
 	if len(notifications) != 2 {

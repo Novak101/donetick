@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"donetick.com/core/config"
@@ -31,8 +33,9 @@ const (
 	EventTypeTaskCompleted    EventType = "task.completed"
 	EventTypeSubTaskCompleted EventType = "subtask.completed"
 	// EventTypeTaskReassigned EventType = "task.reassigned"
-	EventTypeTaskSkipped  EventType = "task.skipped"
-	EventTypeThingChanged EventType = "thing.changed"
+	EventTypeTaskSkipped   EventType = "task.skipped"
+	EventTypeTaskCommented EventType = "task.commented"
+	EventTypeThingChanged  EventType = "thing.changed"
 )
 
 type Event struct {
@@ -47,12 +50,14 @@ type ChoreData struct {
 	Username    string         `json:"username"`
 	DisplayName string         `json:"display_name"`
 	Note        string         `json:"note"`
+	URL         string         `json:"url,omitempty"`
 }
 
 type EventsProducer struct {
-	client *http.Client
-	queue  chan Event
-	logger *zap.SugaredLogger
+	client     *http.Client
+	queue      chan Event
+	logger     *zap.SugaredLogger
+	publicHost string
 }
 
 func (p *EventsProducer) Start(ctx context.Context) {
@@ -71,8 +76,19 @@ func NewEventsProducer(cfg *config.Config) *EventsProducer {
 		client: &http.Client{
 			Timeout: cfg.WebhookConfig.Timeout,
 		},
-		queue: make(chan Event, cfg.WebhookConfig.QueueSize),
+		queue:      make(chan Event, cfg.WebhookConfig.QueueSize),
+		publicHost: cfg.Server.PublicHost,
 	}
+}
+
+// choreURL builds a deep link back to the chore's detail page on this instance, for
+// consumers (e.g. a Home Assistant automation) that want to open the right task when a
+// user taps the resulting notification. Empty if no public host is configured.
+func (p *EventsProducer) choreURL(choreID int) string {
+	if p.publicHost == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s/chores/%d", strings.TrimRight(p.publicHost, "/"), choreID)
 }
 
 func (p *EventsProducer) publishEvent(event Event) {
@@ -131,6 +147,7 @@ func (p *EventsProducer) ChoreCreated(ctx context.Context, webhookURL *string, c
 			Chore:       chore,
 			Username:    creator.Username,
 			DisplayName: creator.DisplayName,
+			URL:         p.choreURL(chore.ID),
 		},
 	}
 	p.publishEvent(event)
@@ -149,6 +166,7 @@ func (p *EventsProducer) ChoreCompleted(ctx context.Context, webhookURL *string,
 		Data: ChoreData{Chore: chore,
 			Username:    performer.Username,
 			DisplayName: performer.DisplayName,
+			URL:         p.choreURL(chore.ID),
 		},
 	}
 	p.publishEvent(event)
@@ -167,6 +185,31 @@ func (p *EventsProducer) ChoreSkipped(ctx context.Context, webhookURL *string, c
 		Data: ChoreData{Chore: chore,
 			Username:    performer.Username,
 			DisplayName: performer.DisplayName,
+			URL:         p.choreURL(chore.ID),
+		},
+	}
+	p.publishEvent(event)
+}
+
+// ChoreCommented fires when someone adds a comment to a chore, independent of its
+// status (see internal/comment). commentText is the comment body, carried in the same
+// Note field ChoreCreated/ChoreCompleted/ChoreSkipped would use for a completion note.
+func (p *EventsProducer) ChoreCommented(ctx context.Context, webhookURL *string, chore *chModel.Chore, commenter *uModel.User, commentText string) {
+	if webhookURL == nil {
+		p.logger.Debug("No subscribers for circle, skipping webhook")
+		return
+	}
+
+	event := Event{
+		Type:      EventTypeTaskCommented,
+		URL:       *webhookURL,
+		Timestamp: time.Now().UTC(),
+		Data: ChoreData{
+			Chore:       chore,
+			Username:    commenter.Username,
+			DisplayName: commenter.DisplayName,
+			Note:        commentText,
+			URL:         p.choreURL(chore.ID),
 		},
 	}
 	p.publishEvent(event)
