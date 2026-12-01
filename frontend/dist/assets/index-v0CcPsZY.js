@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BV84D0PQ.js","assets/TermsView-wb-O8go_.js","assets/index-DZz8zK0M.js","assets/index-DRI5YsUA.css","assets/TermsView-DvB2Xm2x.css"])))=>i.map(i=>d[i]);
+import{_ as t}from"./index-DZz8zK0M.js";import{bu as L}from"./TermsView-wb-O8go_.js";class s extends Error{constructor(e,r){super(r),this.code=e,this.name="LocalLLMException"}}const a=L("LocalLLM",{web:()=>t(()=>import("./web-BV84D0PQ.js"),__vite__mapDeps([0,1,2,3,4])).then(o=>new o.LocalLLMWeb)});export{a as LocalLLM,s as LocalLLMException};

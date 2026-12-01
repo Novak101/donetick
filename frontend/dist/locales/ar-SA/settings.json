@@ -89,6 +89,10 @@
       "bugReport": {
         "title": "الإبلاغ عن خلل",
         "description": "هناك شيء لا يعمل كما ينبغي؟ أرسل لنا التفاصيل مع لقطة تقنية."
+      },
+      "passkeys": {
+        "title": "Passkeys",
+        "description": "Sign in without a password using Face ID, Touch ID, or a security key."
       }
     }
   },
@@ -489,6 +493,19 @@
       "errored": "التحديثات الفورية مفعّلة لكنها لا تعمل: {{error}}",
       "notConnected": "التحديثات الفورية مفعّلة لكن لا يوجد اتصال حاليًا.",
       "basicPlanNotice": "التحديثات الفورية غير متاحة في الخطة الأساسية. رقِّ إلى Plus لتلقّي إشعارات فورية عندما تنجز أنت أو أعضاء دائرتك المهام أو تتخطّونها أو تعدّلونها."
+    }
+  },
+  "passkeys": {
+    "title": "Passkeys",
+    "description": "Add a passkey to sign in without typing your password, using your device's Face ID, Touch ID, Windows Hello, or a security key.",
+    "noPasskeys": "No passkeys yet.",
+    "addPasskey": "Add a Passkey",
+    "added": "Added",
+    "lastUsed": "last used",
+    "addedSuccess": "Passkey added",
+    "errors": {
+      "unsupported": "Passkeys are not supported by this browser or this isn't a secure (HTTPS) connection.",
+      "addFailed": "Failed to add passkey. Please try again."
     }
   }
 }
