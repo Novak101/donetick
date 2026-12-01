@@ -1,1 +1,0 @@
-import{fe as n}from"./TermsView-5K0z4U2e.js";import"./index-B2gIgakp.js";class i extends n{async scanDocument(t){throw this.unimplemented("Document scanning is not supported on the web.")}async getPluginVersion(){return{version:"web"}}}export{i as DocumentScannerWeb};
