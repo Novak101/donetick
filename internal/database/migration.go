@@ -13,6 +13,7 @@ import (
 	chModel "donetick.com/core/internal/chore/model"
 	cModel "donetick.com/core/internal/circle/model"
 	cmModel "donetick.com/core/internal/comment/model"
+	waModel "donetick.com/core/internal/webauthn/model"
 	filterModel "donetick.com/core/internal/filter/model"
 	lModel "donetick.com/core/internal/label/model"
 	nModel "donetick.com/core/internal/notifier/model"
@@ -65,6 +66,8 @@ func Migration(db *gorm.DB) error {
 		uModel.UserDeviceToken{},
 		syncModel.SyncCursor{},
 		syncModel.Tombstone{},
+		waModel.Passkey{},
+		waModel.Session{},
 	); err != nil {
 		return err
 	}

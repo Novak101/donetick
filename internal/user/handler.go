@@ -1748,7 +1748,7 @@ func passwordAuthDisabled() gin.HandlerFunc {
 	}
 }
 
-func Routes(router *gin.Engine, h *Handler, jwtAuth *jwt.GinJWTMiddleware, limiter *limiter.Limiter, cfg *config.Config) {
+func Routes(router *gin.Engine, h *Handler, jwtAuth *jwt.GinJWTMiddleware, limiter *limiter.Limiter, cfg *config.Config, passkeyHandler *auth.PasskeyHandler) {
 
 	userRoutes := router.Group("api/v1/users")
 	userRoutes.Use(jwtAuth.MiddlewareFunc(), utils.RateLimitMiddleware(limiter))
@@ -1773,6 +1773,14 @@ func Routes(router *gin.Engine, h *Handler, jwtAuth *jwt.GinJWTMiddleware, limit
 		userRoutes.POST("/mfa/disable", h.disableMFA)
 		// userRoutes.POST("/mfa/regenerate-backup-codes", h.regenerateBackupCodes)
 
+		// Passkey (WebAuthn) management - login endpoints live under /auth, these are for
+		// adding/removing passkeys on your own already-authenticated account.
+		userRoutes.GET("/passkeys", passkeyHandler.ListPasskeys)
+		userRoutes.POST("/passkeys/register/begin", passkeyHandler.BeginRegistration)
+		userRoutes.POST("/passkeys/register/finish", passkeyHandler.FinishRegistration)
+		userRoutes.PUT("/passkeys/:id", passkeyHandler.RenamePasskey)
+		userRoutes.DELETE("/passkeys/:id", passkeyHandler.DeletePasskey)
+
 		// Account deletion endpoints
 		userRoutes.POST("/delete/check", h.checkAccountDeletion)
 		userRoutes.DELETE("/delete", h.deleteAccount)
@@ -1794,6 +1802,11 @@ func Routes(router *gin.Engine, h *Handler, jwtAuth *jwt.GinJWTMiddleware, limit
 		authRoutes.POST("refresh", authHandler.RefreshTokenHandler) // Changed from GET to POST
 		authRoutes.POST("logout", authHandler.LogoutHandler)        // New logout endpoint
 		authRoutes.POST("mfa/verify", h.verifyMFA)                  // Add MFA verification endpoint
+
+		// Passkey login - deliberately not gated by disable_password_auth below: a passkey
+		// isn't a password, and it's the whole point of adding this.
+		authRoutes.POST("passkey/login/begin", passkeyHandler.BeginLoginPasskey)
+		authRoutes.POST("passkey/login/finish", passkeyHandler.FinishLoginPasskey)
 
 		// Password-based auth (signup, login, password reset). When
 		// disable_password_auth is set the instance is SSO-only, so these
