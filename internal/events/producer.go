@@ -35,6 +35,7 @@ const (
 	// EventTypeTaskReassigned EventType = "task.reassigned"
 	EventTypeTaskSkipped   EventType = "task.skipped"
 	EventTypeTaskCommented EventType = "task.commented"
+	EventTypeTaskAssigned  EventType = "task.assigned"
 	EventTypeThingChanged  EventType = "thing.changed"
 )
 
@@ -51,6 +52,20 @@ type ChoreData struct {
 	DisplayName string         `json:"display_name"`
 	Note        string         `json:"note"`
 	URL         string         `json:"url,omitempty"`
+}
+
+// AssignmentData describes who a chore was assigned to and by whom. Kept separate from
+// ChoreData since an assignment has two people in it (assigner, assignee) rather than one
+// actor, and a consumer (e.g. a Home Assistant automation) needs the assignee's identity to
+// route the notification to the right person's phone.
+type AssignmentData struct {
+	Chore                 *chModel.Chore `json:"chore"`
+	AssignedToUserID      int            `json:"assigned_to_user_id"`
+	AssignedToUsername    string         `json:"assigned_to_username"`
+	AssignedToDisplayName string         `json:"assigned_to_display_name"`
+	AssignedByUsername    string         `json:"assigned_by_username"`
+	AssignedByDisplayName string         `json:"assigned_by_display_name"`
+	URL                   string         `json:"url,omitempty"`
 }
 
 type EventsProducer struct {
@@ -210,6 +225,36 @@ func (p *EventsProducer) ChoreCommented(ctx context.Context, webhookURL *string,
 			DisplayName: commenter.DisplayName,
 			Note:        commentText,
 			URL:         p.choreURL(chore.ID),
+		},
+	}
+	p.publishEvent(event)
+}
+
+// ChoreAssigned fires when a chore is assigned to someone, whether on creation, on a full
+// edit, or via the quick-reassign shortcut - any path that sets AssignedTo to a different
+// user. It deliberately never fires for a self-assignment (assigner assigning to themselves),
+// since that's not news to anyone.
+func (p *EventsProducer) ChoreAssigned(ctx context.Context, webhookURL *string, chore *chModel.Chore, assignedToUserID int, assignedToUsername, assignedToDisplayName string, assigner *uModel.User) {
+	if webhookURL == nil {
+		p.logger.Debug("No subscribers for circle, skipping webhook")
+		return
+	}
+	if assignedToUserID == assigner.ID {
+		return
+	}
+
+	event := Event{
+		Type:      EventTypeTaskAssigned,
+		URL:       *webhookURL,
+		Timestamp: time.Now().UTC(),
+		Data: AssignmentData{
+			Chore:                 chore,
+			AssignedToUserID:      assignedToUserID,
+			AssignedToUsername:    assignedToUsername,
+			AssignedToDisplayName: assignedToDisplayName,
+			AssignedByUsername:    assigner.Username,
+			AssignedByDisplayName: assigner.DisplayName,
+			URL:                   p.choreURL(chore.ID),
 		},
 	}
 	p.publishEvent(event)
