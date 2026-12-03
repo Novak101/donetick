@@ -683,6 +683,17 @@ func applyPauseActionTime(session *chModel.TimeSession, userID int, actionTime t
 
 // endregion
 
+// findCircleUser returns the circle member with the given user ID, or nil if the circle
+// members list (already loaded by the caller) doesn't contain them.
+func findCircleUser(circleUsers []*circle.UserCircleDetail, userID int) *circle.UserCircleDetail {
+	for _, cu := range circleUsers {
+		if cu.UserID == userID {
+			return cu
+		}
+	}
+	return nil
+}
+
 // CreateChore godoc
 //
 //	@Summary		Create a new chore
@@ -887,6 +898,11 @@ func (h *Handler) CreateChore(c *gin.Context) {
 	}()
 
 	h.eventProducer.ChoreCreated(c, currentUser.WebhookURL, createdChore, &currentUser.User)
+	if createdChore.AssignedTo != nil {
+		if assignee := findCircleUser(circleUsers, *createdChore.AssignedTo); assignee != nil {
+			h.eventProducer.ChoreAssigned(c, currentUser.WebhookURL, createdChore, assignee.UserID, assignee.Username, assignee.DisplayName, &currentUser.User)
+		}
+	}
 
 	// Broadcast real-time chore creation event
 	if h.realTimeService != nil {
@@ -1201,6 +1217,13 @@ func (h *Handler) EditChore(c *gin.Context) {
 	go func() {
 		h.nPlanner.GenerateNotifications(c, updatedChore)
 	}()
+
+	if updatedChore.AssignedTo != nil &&
+		(oldChore.AssignedTo == nil || *oldChore.AssignedTo != *updatedChore.AssignedTo) {
+		if assignee := findCircleUser(circleUsers, *updatedChore.AssignedTo); assignee != nil {
+			h.eventProducer.ChoreAssigned(c, currentUser.WebhookURL, updatedChore, assignee.UserID, assignee.Username, assignee.DisplayName, &currentUser.User)
+		}
+	}
 
 	// Broadcast real-time chore update event
 	if h.realTimeService != nil {
@@ -1523,6 +1546,12 @@ func (h *Handler) UpdateAssignee(c *gin.Context) {
 			"error": "Error updating assignee",
 		})
 		return
+	}
+
+	if chore.AssignedTo == nil || *chore.AssignedTo != assigneeReq.Assignee {
+		if assignee := findCircleUser(circleUsers, assigneeReq.Assignee); assignee != nil {
+			h.eventProducer.ChoreAssigned(c, currentUser.WebhookURL, chore, assignee.UserID, assignee.Username, assignee.DisplayName, &currentUser.User)
+		}
 	}
 
 	// Broadcast real-time assignee update event
