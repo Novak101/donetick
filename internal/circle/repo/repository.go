@@ -7,6 +7,7 @@ import (
 	cModel "donetick.com/core/internal/circle/model"
 	pModel "donetick.com/core/internal/points"
 	uModel "donetick.com/core/internal/user/model"
+	"donetick.com/core/internal/utils"
 	"donetick.com/core/logging"
 	"gorm.io/gorm"
 )
@@ -190,4 +191,43 @@ func (r *CircleRepository) SetWebhookURL(c context.Context, circleID int, webhoo
 // SetShareUserID records the placeholder user provisioned to act on behalf of anonymous share-link requests for this circle
 func (r *CircleRepository) SetShareUserID(c context.Context, circleID int, userID int) error {
 	return r.db.WithContext(c).Model(&cModel.Circle{}).Where("id = ?", circleID).Update("share_user_id", userID).Error
+}
+
+// EnableCalendarFeed turns on the circle's shared family .ics calendar feed,
+// generating a token only if one doesn't already exist (so re-enabling after a
+// disable, with no explicit regenerate, keeps the same subscribe URL).
+func (r *CircleRepository) EnableCalendarFeed(c context.Context, circleID int) (string, error) {
+	circle, err := r.GetCircleByID(c, circleID)
+	if err != nil {
+		return "", err
+	}
+	if circle.ICalToken != nil {
+		return *circle.ICalToken, nil
+	}
+	return r.RegenerateCalendarFeed(c, circleID)
+}
+
+// DisableCalendarFeed clears the circle's feed token, invalidating any previously
+// issued subscribe URL.
+func (r *CircleRepository) DisableCalendarFeed(c context.Context, circleID int) error {
+	return r.db.WithContext(c).Model(&cModel.Circle{}).Where("id = ?", circleID).Update("ical_token", nil).Error
+}
+
+// RegenerateCalendarFeed issues a fresh feed token, invalidating the old subscribe URL.
+func (r *CircleRepository) RegenerateCalendarFeed(c context.Context, circleID int) (string, error) {
+	token := utils.GenerateShareToken(c)
+	if err := r.db.WithContext(c).Model(&cModel.Circle{}).Where("id = ?", circleID).Update("ical_token", token).Error; err != nil {
+		return "", err
+	}
+	return token, nil
+}
+
+// GetCircleByICalToken resolves a circle by its calendar feed token, for the
+// unauthenticated .ics feed endpoint.
+func (r *CircleRepository) GetCircleByICalToken(c context.Context, token string) (*cModel.Circle, error) {
+	var circle cModel.Circle
+	if err := r.db.WithContext(c).Where("ical_token = ?", token).First(&circle).Error; err != nil {
+		return nil, err
+	}
+	return &circle, nil
 }

@@ -14,6 +14,7 @@ import (
 	"donetick.com/core/frontend"
 	auth "donetick.com/core/internal/auth"
 	"donetick.com/core/internal/auth/apple"
+	"donetick.com/core/internal/calendar"
 	"donetick.com/core/internal/chore"
 	chRepo "donetick.com/core/internal/chore/repo"
 	"donetick.com/core/internal/circle"
@@ -144,6 +145,7 @@ func main() {
 		fx.Provide(waRepo.NewPasskeyRepository),
 		fx.Provide(waService.NewService),
 		fx.Provide(auth.NewPasskeyHandler),
+		fx.Provide(calendar.NewSettingsHandler),
 
 		// Labels:
 		fx.Provide(lRepo.NewLabelRepository),
@@ -212,6 +214,8 @@ func main() {
 			project.Routes,
 			filter.Routes,
 			filter.ShareAPIs,
+			calendar.Routes,
+			calendar.FeedAPI,
 
 			storage.Routes,
 			frontend.Routes,

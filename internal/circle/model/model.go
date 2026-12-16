@@ -16,6 +16,7 @@ type Circle struct {
 	Disabled           bool       `json:"disabled" gorm:"column:disabled"`       // Disabled
 	WebhookURL         *string    `json:"webhook_url" gorm:"column:webhook_url"` // Webhook URL
 	ShareUserID        *int       `json:"-" gorm:"column:share_user_id"`         // Placeholder user used to act on behalf of anonymous share-link requests
+	ICalToken          *string    `json:"-" gorm:"column:ical_token;uniqueIndex"` // Token gating the circle's family .ics calendar feed; nil when the feed is disabled
 	SubscriptionStatus *string    `gorm:"column:status;<-:false"`                // read one column
 	ExpiredAt          *time.Time `gorm:"column:expired_at;<-:false"`            // read one column
 }
