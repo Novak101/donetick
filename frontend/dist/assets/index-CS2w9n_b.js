@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-jl0e7d1S.js","assets/TermsView-BfcQKnKu.js","assets/index-GJviHUxH.js","assets/index-DRI5YsUA.css","assets/TermsView-DvB2Xm2x.css"])))=>i.map(i=>d[i]);
+import{_ as p}from"./index-GJviHUxH.js";import{bu as r}from"./TermsView-BfcQKnKu.js";const _=r("App",{web:()=>p(()=>import("./web-jl0e7d1S.js"),__vite__mapDeps([0,1,2,3,4])).then(e=>new e.AppWeb)});export{_ as App};
