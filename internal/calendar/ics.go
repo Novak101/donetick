@@ -44,9 +44,10 @@ func buildICS(circleName string, chores []*chModel.Chore, memberNames map[int]st
 		if chore.Description != nil && *chore.Description != "" {
 			descLines = append(descLines, *chore.Description)
 		}
+		choreURL := ""
 		if publicHost != "" {
-			url := fmt.Sprintf("%s/chores/%d", strings.TrimRight(publicHost, "/"), chore.ID)
-			descLines = append(descLines, fmt.Sprintf("Open in Donetick: %s", url))
+			choreURL = fmt.Sprintf("%s/chores/%d", strings.TrimRight(publicHost, "/"), chore.ID)
+			descLines = append(descLines, fmt.Sprintf("Open in Donetick: %s", choreURL))
 		}
 
 		dtstart := chore.NextDueDate.UTC().Format(icsDateTimeLayout)
@@ -59,6 +60,12 @@ func buildICS(circleName string, chores []*chModel.Chore, memberNames map[int]st
 		b.WriteString(fmt.Sprintf("DTEND:%s\r\n", dtend))
 		b.WriteString(foldLine(fmt.Sprintf("SUMMARY:%s — %s", escapeText(chore.Name), escapeText(assignee))))
 		b.WriteString(foldLine(fmt.Sprintf("DESCRIPTION:%s", escapeText(strings.Join(descLines, "\n\n")))))
+		if choreURL != "" {
+			// Unescaped: URL is a URI-value property, not TEXT, so RFC 5545's TEXT
+			// escaping (backslashes, commas, semicolons) doesn't apply here - the
+			// chore-detail URL this builds never contains any of those characters.
+			b.WriteString(foldLine(fmt.Sprintf("URL:%s", choreURL)))
+		}
 		b.WriteString("END:VEVENT\r\n")
 	}
 	b.WriteString("END:VCALENDAR\r\n")
